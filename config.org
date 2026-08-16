@@ -1,0 +1,680 @@
+* Disable org mode ask to confirm executing blocks
+#+BEGIN_SRC emacs-lisp
+  (setq org-confirm-babel-evaluate nil)
+#+END_SRC
+
+* Disable backup and auto save
+#+BEGIN_SRC emacs-lisp
+  (setq make-backup-files nil)
+  (setq auto-save-default nil)
+#+END_SRC
+
+#+RESULTS:
+
+* Fuzzy file find 
++BEGIN_SRC emacs-lisp
+  (use-package counsel :ensure t)
+  
+#+END_SRC
+
+#+RESULTS:
+
+
+
+* Enable ivy mode by default
+#+BEGIN_SRC emacs-lisp
+  (ivy-mode 1)
+#+END_SRC
+
+#+RESULTS:
+: t
+
+* Single Escape key exits mini buffer
+Don't have to tap 3 times
+#+BEGIN_SRC emacs-lisp
+  (global-set-key (kbd "<escape>") 'keyboard-escape-quit)
+#+END_SRC
+
+* Horizontal Mouse Scroll
+#+BEGIN_SRC emacs-lisp
+  (setq mouse-wheel-tilt-scroll t)
+#+END_SRC
+
+
+* Key Chord - Used for special bindings
+
+
+#+BEGIN_SRC emacs-lisp
+  (use-package key-chord 
+	  :ensure t )
+
+  (key-chord-mode 1)
+#+END_SRC
+
+
+* Evil - VIM keybindings
+#+BEGIN_SRC emacs-lisp
+
+    (with-eval-after-load 'evil-maps
+      (define-key evil-motion-state-map (kbd ":") 'evil-repeat-find-char)
+      (define-key evil-motion-state-map (kbd ";") 'evil-ex))
+
+
+    (use-package evil 
+  	    :ensure t 
+  	    :config (evil-mode 1))
+
+
+    (evil-set-undo-system 'undo-redo)
+
+    (evil-define-key 'normal 'global
+    "']" (kbd "C-w C-W"))
+
+    (evil-define-key 'normal 'global
+    "']" (kbd "C-w C-W"))
+
+    ;(evil-define-key 'normal 'global "--" 'cider-eval-defun-at-point)
+
+    (evil-define-key 'normal 'global "-i" 'cider-eval-defun-at-point)
+
+    (defun ks/counsel-file-jump-cwd ()
+      "Jump to a file recursively from the current buffer's directory."
+      (interactive)
+      (counsel-file-jump nil command-line-default-directory))
+
+    (evil-define-key 'normal 'global (kbd "s-o") 'ks/counsel-file-jump-cwd)
+
+
+
+    (defun jt-open-emacs-config-file ()
+     (interactive)
+     (find-file "~/.emacs.d/config.org"))
+    (evil-define-key 'normal 'global "-e" 'jt-open-emacs-config-file)
+  (key-chord-define evil-insert-state-map "jk" 'evil-normal-state)
+
+
+#+END_SRC
+
+#+RESULTS:
+: t
+
+
+* Lispy
+#+BEGIN_SRC emacs-lisp
+  (use-package lispy :ensure t)
+
+#+END_SRC
+
+* Magit
+
+#+BEGIN_SRC emacs-lisp
+  (use-package magit :ensure t )
+#+END_SRC
+
+* Visual Indentation
+
+#+BEGIN_SRC emacs-lisp
+
+;;; visual-indentation-mode.el --- minor mode for visualizing indentation
+
+;; This is free and unencumbered software released into the public domain.
+
+;; Author: Christopher Wellons <mosquitopsu@gmail.com>
+;; Version: 1.0
+
+;;; Commentary:
+
+;; This does not operate properly with tabs. Tabs are for losers
+;; anyway. :-) Since this is only a proof of concept I don't plan on
+;; fixing this.
+
+;; Indentation size can be adjusted by `visual-indentation-width'. I'd
+;; like to detect this automatically from the mode (2 for Lisp, 4 for
+;; Java, c-basic-offset, etc.) but that problem turns out to be highly
+;; non-trivial.
+
+;; The idea came from example code this video:
+;;   http://www.infoq.com/presentations/Bootstrapping-Clojure
+
+;;; Code:
+
+(defgroup visual-indentation-mode nil
+  "Group for visual-indentation-mode."
+  :group 'applications)
+
+(defcustom visual-indentation-width 2
+  "Width of indentation -- different than tab-width."
+  :group 'visual-indentation-mode
+  :type  'integer)
+
+(defface visual-indentation-light-face
+  '((((background light)) (:background "#AFAFAF"))
+    (((background dark))  (:background "#4F4F4F")))
+  "Face for highlighting odd indents."
+  :group 'visual-indentation-mode)
+
+(defface visual-indentation-dark-face
+  '((((background light)) (:background "#DFDFDF"))
+    (((background dark))  (:background "#f0f0f0")))
+  "Face for highlighting even indents."
+  :group 'visual-indentation-mode)
+
+(defun visual-indentation-choose-color (pos)
+  "Determine the color for the given buffer position."
+  (let ((col (save-excursion (goto-char pos) (current-column))))
+    (if (= 0 (mod (/ col visual-indentation-width) 2))
+        'visual-indentation-light-face
+      'visual-indentation-dark-face)))
+
+(defun visual-indentation-propertize (pos)
+  "Color the indentation at POS."
+  (with-silent-modifications
+    (add-text-properties pos (1+ pos)
+                         `(font-lock-face ,(visual-indentation-choose-color pos)
+                                          rear-nonsticky t))))
+
+(defun visual-indentation-propertize-region (start end)
+  "Color all indentation in the region."
+  (save-excursion
+    (goto-char start)
+    (while (< (point) end)
+      (dotimes (i (- (current-indentation) (current-column)))
+        (visual-indentation-propertize (+ i (point))))
+      (forward-line))))
+
+(defun visual-indentation-unpropertize-region (start end)
+  "Remove all indentation coloring from the region."
+  (remove-text-properties start end '(font-lock-face nil rear-nonsticky nil)))
+
+;;;###autoload
+(define-minor-mode visual-indentation-mode
+  "Visualize indentation in the current buffer."
+  :lighter "" ; should be obvious enough already
+  (if (not visual-indentation-mode)
+      (progn
+        (jit-lock-unregister 'visual-indentation-propertize-region)
+        (visual-indentation-unpropertize-region (point-min) (point-max)))
+    (jit-lock-register 'visual-indentation-propertize-region)
+    (make-local-variable 'visual-indentation-width)))
+
+(provide 'visual-indentation-mode)
+
+;;; visual-indentation-mode.el ends here
+
+#+END_SRC
+
+#+RESULTS:
+: visual-indentation-mode
+
+* Cider
+#+BEGIN_SRC emacs-lisp
+  (use-package cider :ensure t )
+#+END_SRC
+
+* Simple HTTP 
+#+BEGIN_SRC emacs-lisp
+
+  ;Kill existing webserver if it exists
+  (ignore-errors
+    (delete-process "jtaft-web-refresh"))
+
+  ;Launch new python webserver on localhost
+  (defvar jtaft-web-refresh-root-http-path "" "*Root directory for loading web files.")
+  (setq jtaft-web-refresh
+      (string-join '(
+	  "from http.server import HTTPServer, SimpleHTTPRequestHandler"
+	  "class MyHandler(SimpleHTTPRequestHandler):"
+	  "  jsRefreshScript=b'<script>window.setInterval(`location.reload()`,1000)</script>'"
+	  "  def send_header(self,header_name,value):"
+	  "    if(header_name == 'Content-Length'):"
+	  "      value=str(int(value)+len(self.jsRefreshScript))"
+          "      print('Changing header')"
+	  "    super().send_header(header_name,value)"
+	  "  def do_GET(self):"
+	  "    if(self.path == '/shouldrefresh'):"
+	  "      self.send_response(200)"
+	  "      self.send_header('Content-type', 'text/html')"
+	  "      self.end_headers()"
+	  "      self.wfile.write('1')"
+	  "      self.wfile.close()"
+	  "    else:"
+	  "      f = self.send_head()"
+	  "      if f:"
+	  "        try:"
+	  "            self.copyfile(f, self.wfile)"
+	  "            self.wfile.write(self.jsRefreshScript)"
+	  "        finally:"
+	  "            f.close()"
+	  "httpd = HTTPServer(('localhost', 10000), MyHandler)"
+	  "httpd.serve_forever()")
+      "\n"))
+   (defun jtaft-web-refresh ()
+    (interactive)
+    (let ((default-directory jtaft-web-refresh-root-http-path))
+      (make-process :name "jtaft-web-refresh" :buffer "jtaft-web-refresh" :command `("python3" "-c" ,jtaft-web-refresh))))
+
+   (jtaft-web-refresh)
+      ;(use-package simple-httpd :ensure t)
+#+END_SRC
+
+#+RESULTS:
+: #<process jtaft-web-refresh>
+
+
+
+* Review Tracker Code
+#+BEGIN_SRC emacs-lisp
+  ;;; review-tracker.el --- Record manually reviewed lines using SQLite -*- lexical-binding: t; -*-
+
+  (require 'sqlite)
+  (require 'seq)
+  (require 'vc)
+ 
+
+  (defgroup review-tracker nil
+    "Track manually reviewed lines in files."
+    :group 'tools)
+
+  (defcustom review-tracker-db-path (expand-file-name "review-tracker.sqlite" user-emacs-directory)
+    "Path to the SQLite database used for storing review tracking data."
+    :type 'file
+    :group 'review-tracker)
+
+  (defface review-tracker-fringe-face
+    '((t (:foreground "green3")))
+    "Face for the review tracker indicator in the fringe."
+    :group 'review-tracker)
+
+  (defvar review-tracker--db nil
+    "Internal reference to the active SQLite database connection.")
+
+  ;;; Buffer-Local State
+  (defvar-local review-tracker--reviewed-lines nil
+    "Buffer-local list of reviewed line numbers currently in memory.")
+
+  (defvar-local review-tracker--loaded-p nil
+    "Non-nil if the review data has been loaded from the database for this buffer.")
+
+  (defvar-local review-tracker--overlays nil
+    "Buffer-local list of active overlays used for fringe indicators.")
+
+  ;;; Database Setup
+  (defun review-tracker--init-db ()
+    "Initialize the SQLite database and create the tracking table if missing."
+    (unless (and review-tracker--db (sqlite-available-p))
+      (setq review-tracker--db (sqlite-open review-tracker-db-path))
+      (sqlite-execute
+       review-tracker--db
+       "CREATE TABLE IF NOT EXISTS reviews (
+          file_path TEXT PRIMARY KEY,
+          reviewed_count INTEGER,
+          total_count INTEGER,
+          reviewed_ranges TEXT
+        )")))
+
+  (defun review-tracker--get-relative-path ()
+    "Get the file path relative to the version control root, or absolute if none."
+    (let ((file (buffer-file-name)))
+      (unless file
+        (error "Buffer is not visiting a file"))
+      (let ((root (vc-root-dir)))
+        (if root
+            (file-relative-name file root)
+          file))))
+
+  ;;; Range String Converters
+  (defun review-tracker--list-to-ranges (lst)
+    "Convert a sorted list of line numbers LST to a comma-separated range string."
+    (if (null lst)
+        ""
+      (let* ((sorted (seq-uniq (sort lst #'<)))
+             (ranges nil)
+             (start (car sorted))
+             (prev (car sorted)))
+        (dolist (n (cdr sorted))
+          (if (= n (1+ prev))
+              (setq prev n)
+            (push (if (= start prev)
+                      (number-to-string start)
+                    (format "%d-%d" start prev))
+                  ranges)
+            (setq start n
+                  prev n)))
+        (push (if (= start prev)
+                  (number-to-string start)
+                (format "%d-%d" start prev))
+              ranges)
+        (string-join (nreverse ranges) ","))))
+
+  (defun review-tracker--ranges-to-list (str)
+    "Convert a comma-separated range string STR to a list of line numbers."
+    (if (or (null str) (string-empty-p str))
+        nil
+      (let ((parts (split-string str ","))
+            (lst nil))
+        (dolist (part parts)
+          (if (string-match "\\([0-9]+\\)-\\([0-9]+\\)" part)
+              (let ((start (string-to-number (match-string 1 part)))
+                    (end (string-to-number (match-string 2 part))))
+                (setq lst (append lst (number-sequence start end))))
+            (push (string-to-number part) lst)))
+        (seq-uniq (sort lst #'<))))))
+
+  ;;; Database Operations
+  (defun review-tracker--get-data (file-path)
+    "Retrieve review data for FILE-PATH."
+    (review-tracker--init-db)
+    (car (sqlite-select review-tracker--db
+                        "SELECT reviewed_count, total_count, reviewed_ranges FROM reviews WHERE file_path = ?"
+                        (list file-path))))
+
+  (defun review-tracker--save-data (file-path line-list total-lines)
+    "Save reviewed LINE-LIST and TOTAL-LINES for FILE-PATH to the database."
+    (review-tracker--init-db)
+    (let* ((ranges-str (review-tracker--list-to-ranges line-list))
+           (reviewed-count (length line-list)))
+      (sqlite-execute
+       review-tracker--db
+       "INSERT INTO reviews (file_path, reviewed_count, total_count, reviewed_ranges)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(file_path) DO UPDATE SET
+          reviewed_count=excluded.reviewed_count,
+          total_count=excluded.total_count,
+          reviewed_ranges=excluded.reviewed_ranges"
+       (list file-path reviewed-count total-lines ranges-str))
+      (message "Review saved to DB: %d/%d lines reviewed in %s" 
+               reviewed-count total-lines file-path)))
+
+  (defun review-tracker--ensure-loaded ()
+    "Load existing review data from the database into the buffer-local state if needed."
+    (unless review-tracker--loaded-p
+      (let* ((file-path (review-tracker--get-relative-path))
+             (data (review-tracker--get-data file-path)))
+        (setq review-tracker--reviewed-lines
+              (if data (review-tracker--ranges-to-list (nth 2 data)) nil))
+        (setq review-tracker--loaded-p t))))
+
+  ;;; Gutter UI / Overlays
+
+  (defun review-tracker--clear-overlays ()
+    "Remove all review-tracker UI overlays from the current buffer."
+    (mapc #'delete-overlay review-tracker--overlays)
+    (setq review-tracker--overlays nil))
+
+  (defun review-tracker-update-gutter ()
+    "Redraw the fringe indicators for reviewed lines."
+    (review-tracker--clear-overlays)
+    (when (and review-tracker-mode review-tracker--reviewed-lines)
+      (save-excursion
+        (save-restriction
+          (widen)
+          (goto-char (point-min))
+          (let ((current-line 1)
+                (fringe-bitmap 'vertical-bar))
+            ;; Process lines efficiently by jumping relative to the current point
+            (dolist (line (sort (copy-sequence review-tracker--reviewed-lines) #'<))
+              (forward-line (- line current-line))
+              (setq current-line line)
+              
+              (let* ((str (propertize " " 'display
+                                      `(left-fringe ,fringe-bitmap review-tracker-fringe-face)))
+                     (ov (make-overlay (line-beginning-position) (line-beginning-position))))
+                (overlay-put ov 'before-string str)
+                (overlay-put ov 'review-tracker t)
+                (push ov review-tracker--overlays))))))))
+
+  ;;; Minor Mode
+
+  ;;;###autoload
+  (define-minor-mode review-tracker-mode
+    "Minor mode to track and visually display manually reviewed lines."
+    :init-value nil
+    :lighter " RevTrack"
+    :group 'review-tracker
+    (if review-tracker-mode
+        (progn
+          (review-tracker--ensure-loaded)
+          (review-tracker-update-gutter))
+      (review-tracker--clear-overlays)))
+
+  ;;; Interactive Commands
+
+  ;;;###autoload
+  (defun review-tracker-mark-reviewed (beg end)
+    "Mark the lines in the active region (or current line) as reviewed in memory.
+  Does NOT save to the database. Run `review-tracker-save' to commit."
+    (interactive "r")
+    (review-tracker--ensure-loaded)
+    (let* ((start-line (line-number-at-pos beg))
+           (end-line (line-number-at-pos end))
+           (new-lines (number-sequence start-line end-line)))
+      
+      (setq review-tracker--reviewed-lines
+            (seq-uniq (sort (append review-tracker--reviewed-lines new-lines) #'<)))
+      
+      (when review-tracker-mode
+        (review-tracker-update-gutter))
+      
+      (message "Marked lines %d-%d as reviewed. (Unsaved - run M-x review-tracker-save to commit)" 
+               start-line end-line)))
+
+  ;;;###autoload
+  (defun review-tracker-save ()
+    "Commit the currently marked reviewed lines in this buffer to the SQLite database."
+    (interactive)
+    (review-tracker--ensure-loaded)
+    (let ((file-path (review-tracker--get-relative-path))
+          (total-lines (line-number-at-pos (point-max))))
+      (review-tracker--save-data file-path review-tracker--reviewed-lines total-lines)))
+
+  ;;;###autoload
+  (defun review-tracker-clear-file ()
+    "Clear all review tracking data for the current file from memory AND the database."
+    (interactive)
+    (let ((file-path (review-tracker--get-relative-path)))
+      (review-tracker--init-db)
+      (sqlite-execute review-tracker--db "DELETE FROM reviews WHERE file_path = ?" (list file-path))
+      (setq review-tracker--reviewed-lines nil)
+      (setq review-tracker--loaded-p t)
+      
+      (when review-tracker-mode
+        (review-tracker-update-gutter))
+        
+      (message "Cleared review data for %s" file-path)))
+
+  ;;;###autoload
+  (defun review-tracker-status ()
+    "Show the current in-memory review status of the file."
+    (interactive)
+    (review-tracker--ensure-loaded)
+    (let* ((file-path (review-tracker--get-relative-path))
+           (total-lines (line-number-at-pos (point-max)))
+           (reviewed-count (length review-tracker--reviewed-lines))
+           (ranges (review-tracker--list-to-ranges review-tracker--reviewed-lines)))
+      (message "File: %s | Reviewed: %d/%d lines | Ranges: %s"
+               file-path reviewed-count total-lines (if (string-empty-p ranges) "None" ranges))))
+
+  (provide 'review-tracker)
+  ;;; review-tracker.el ends here
+#+END_SRC
+
+
+
+#+RESULTS:
+: review-tracker
+
+
+* Evil Keybindings
+#+BEGIN_SRC emacs-lisp
+  (evil-define-key 'normal Buffer-mode-map (kbd "RET") 'buffer-menu-this-window)
+
+  ;-c to C-c C-c
+  (evil-define-key 'normal 'global (kbd "-c") (kbd "C-c C-c"))
+
+  ;XREF eglot
+  (evil-define-key 'normal 'global (kbd "[") 'xref-find-definitions)
+  (evil-define-key 'normal 'global (kbd "]") 'xref-find-references)
+  (evil-define-key 'normal xref--xref-buffer-mode-map (kbd "<return>") 'xref-goto-xref)
+
+  (evil-define-key 'normal 'global (kbd "<down>") 'windmove-down)
+  (evil-define-key 'normal 'global (kbd "<up>") 'windmove-up)
+
+  (evil-define-key 'motion 'global (kbd "<down>") 'windmove-down)
+  (evil-define-key 'motion 'global (kbd "<up>") 'windmove-up)
+
+
+
+  (define-key evil-normal-state-map (kbd "s-j") #'evil-window-down)
+  (define-key evil-normal-state-map (kbd "s-k") #'evil-window-up)
+  (define-key evil-normal-state-map (kbd "s-h") #'evil-window-left)
+  (define-key evil-normal-state-map (kbd "s-l") #'evil-window-right)
+
+
+
+  (evil-define-key 'normal org-mode-map (kbd "<tab>") 'org-cycle)
+  (evil-define-key 'normal org-mode-map (kbd "SPC") 'org-todo)
+
+
+
+#+END_SRC
+
+#+RESULTS:
+
+* XREF Workftest.py:11:46:error(dangerous-os-exec):    os.execl("/bin/bash", "/bin/bash", "-c", route_param):Found user controlled content when spawning a process. This is dangerous because it allows a malicious actor to execute commands.low
+#+BEGIN_SRC emacs-lisp
+  ;; Variable to remember where we came from
+  (defvar my-evil-xref-original-frame nil
+    "Tracks the frame from which the xref search was initiated.")
+
+  ;; 1. Create a generic function that handles the frame/split logic
+  (defun my-evil-new-frame-for-command (cmd)
+    "Open a new frame, split it, and execute CMD."
+    (setq my-evil-xref-original-frame (selected-frame))
+    (select-frame-set-input-focus (make-frame))
+    (delete-other-windows)
+    (split-window-right)
+    (call-interactively cmd))
+
+  ;; 2. Create specific commands for Definitions and References
+  (defun my-evil-xref-find-definitions ()
+    "Find definitions in a new split frame."
+    (interactive)
+    (my-evil-new-frame-for-command 'xref-find-definitions))
+
+  (defun my-evil-xref-find-references ()
+    "Find references in a new split frame."
+    (interactive)
+    (my-evil-new-frame-for-command 'xref-find-references))
+
+  ;; 3. Bind them to whatever Evil keys you prefer
+  (with-eval-after-load 'evil
+    ;; Replace our old definition binding
+    (define-key evil-normal-state-map (kbd "[") 'my-evil-xref-find-definitions)
+    (define-key evil-normal-state-map (kbd "]") 'my-evil-xref-find-references))
+
+  (with-eval-after-load 'xref
+    (setq xref-show-definitions-function #'xref-show-definitions-buffer)
+
+    (evil-define-key '(normal motion) xref--xref-buffer-mode-map
+      (kbd "<return>") 'my-xref-ret-original-frame
+      (kbd "j") 'my-xref-next-and-preview
+      (kbd "k") 'my-xref-prev-and-preview
+      (kbd "<escape>") 'delete-frame))
+
+#+END_SRC
+
+#+RESULTS:
+
+* Compilation mode
+#+BEGIN_SRC emacs-lisp
+  (evil-define-key 'motion compilation-mode-map
+    "j" (lambda () (interactive) (save-selected-window (next-error)))
+    "k" (lambda () (interactive) (save-selected-window (previous-error)))))
+#+END_SRC
+
+#+RESULTS:
+
+* TODO COMMENT LSP Mode
+#+BEGIN_SRC emacs-lisp
+    (setq eglot-withold-process-id "1")
+    (use-package eglot
+      :config
+    (setq eglot-server-programs '()))
+
+    (setq eglot-withhold-process-id t)
+
+    (let*
+  	((filepath-mount (format "%s:%s" command-line-default-directory command-line-default-directory)))
+  	   (add-to-list 'eglot-server-programs `(python-mode . ("docker" "run" "--rm" "-i" "-v" ,filepath-mount "debian-lsp" "pyright-langserver" "--stdio" :initializationOptions (:python (:pythonPath "python3")))))
+  	    (add-to-list 'eglot-server-programs `(js-mode . ("docker" "run" "--rm" "-i" "-v" ,filepath-mount "debian-lsp" "tsc" "--lsp" "--stdio" :initializationOptions (:python (:pythonPath "python3")))))
+  	    (add-to-list 'eglot-server-programs `(typescript-ts-mode . ("docker" "run" "--rm" "-i" "-v" ,filepath-mount "debian-lsp" "tsc" "--lsp" "--stdio" :initializationOptions (:python (:pythonPath "python3")))))
+    )
+
+
+    (with-eval-after-load 'eglot
+    (defun eglot-disable-file-watchers-advice (caps)
+      "Intercept and disable Eglot's advertisement of dynamic file watchers."
+      (let* ((workspace (plist-get caps :workspace))
+             ;; Force dynamicRegistration to false for watchers
+             (new-workspace (plist-put workspace :didChangeWatchedFiles '(:dynamicRegistration :json-false))))
+        (plist-put caps :workspace new-workspace)))
+        
+    ;; Apply the advice to Eglot's capability generator
+    (advice-add 'eglot-client-capabilities :filter-return #'eglot-disable-file-watchers-advice))
+
+
+    (defun my/eglot-docker-process-id-fix (orig-fn conn method params &rest args)
+    "Strip the processId from LSP initialize requests for Dockerized servers.
+  Prevents the server from committing suicide when it can't find the macOS PID."
+    (when (eq method :initialize)
+      (setq params (plist-put params :processId nil)))
+    (apply orig-fn conn method params args))
+
+  (advice-add 'jsonrpc-request :around #'my/eglot-docker-process-id-fix)
+
+
+    ;(add-to-list 'eglot-server-programs `(python-mode . ("pyright-langserver" "--stdio")))
+#+END_SRC
+
+#+RESULTS:
+
+
+* Set programming mode based on file extension
+
+#+BEGIN_SRC emacs-lisp
+(add-to-list 'auto-mode-alist '("\\.py\\'" . python-mode))
+#+END_SRC
+
+#+RESULTS:
+: ((\.py\' . python-mode) (\(?:build\|profile\)\.boot\' . clojure-mode) (\.joke\' . joker-mode) (\.jank\' . jank-mode) (\.cljd\' . clojuredart-mode) (\.cljs\' . clojurescript-mode) (\.cljc\' . clojurec-mode) (\.edn\' . edn-mode) (\.\(clj\|dtm\|lpy\)\' . clojure-mode) (\.tsv\' . tsv-mode) (\.[Cc][Ss][Vv]\' . csv-mode) (/git-rebase-todo\' . git-rebase-mode) (\.gpg\(~\|\.~[0-9]+~\)?\' nil epa-file) (\.elc\' . elisp-byte-code-mode) (\.zst\' nil jka-compr) (\.dz\' nil jka-compr) (\.xz\' nil jka-compr) (\.lzma\' nil jka-compr) (\.lz\' nil jka-compr) (\.g?z\' nil jka-compr) (\.bz2\' nil jka-compr) (\.Z\' nil jka-compr) (\.vr[hi]?\' . vera-mode) (\(?:\.\(?:rbw?\|ru\|rake\|thor\|axlsx\|jbuilder\|rabl\|gemspec\|podspec\)\|/\(?:Gem\|Rake\|Cap\|Thor\|Puppet\|Berks\|Brew\|Fast\|Vagrant\|Guard\|Pod\)file\)\' . ruby-mode) (\.re?st\' . rst-mode) (/\(?:Pipfile\|\.?flake8\)\' . conf-mode) (\.py[iw]?\' . python-mode) (\.m\' . octave-maybe-mode) (\.less\' . less-css-mode) (\.editorconfig\' . editorconfig-conf-mode) (\.scss\' . scss-mode) (\.cs\' . csharp-mode) (\.awk\' . awk-mode) (\.\(u?lpc\|pike\|pmod\(\.in\)?\)\' . pike-mode) (\.idl\' . idl-mode) (\.java\' . java-mode) (\.m\' . objc-mode) (\.ii\' . c++-mode) (\.i\' . c-mode) (\.lex\' . c-mode) (\.y\(acc\)?\' . c-mode) (\.h\' . c-or-c++-mode) (\.c\' . c-mode) (\.\(CC?\|HH?\)\' . c++-mode) (\.[ch]\(pp\|xx\|\+\+\)\' . c++-mode) (\.\(cc\|hh\)\' . c++-mode) (\.\(bat\|cmd\)\' . bat-mode) (\.[sx]?html?\(\.[a-zA-Z_]+\)?\' . mhtml-mode) (\.svgz?\' . image-mode) (\.svgz?\' . xml-mode) (\.x[bp]m\' . image-mode) (\.x[bp]m\' . c-mode) (\.p[bpgn]m\' . image-mode) (\.tiff?\' . image-mode) (\.gif\' . image-mode) (\.png\' . image-mode) (\.jpe?g\' . image-mode) (\.webp\' . image-mode) (\.te?xt\' . text-mode) (\.[tT]e[xX]\' . tex-mode) (\.ins\' . tex-mode) (\.ltx\' . latex-mode) (\.dtx\' . doctex-mode) (\.org\' . org-mode) (\.dir-locals\(?:-2\)?\.el\' . lisp-data-mode) (\.eld\' . lisp-data-mode) (eww-bookmarks\' . lisp-data-mode) (tramp\' . lisp-data-mode) (/archive-contents\' . lisp-data-mode) (places\' . lisp-data-mode) (\.emacs-places\' . lisp-data-mode) (\.el\' . emacs-lisp-mode) (Project\.ede\' . emacs-lisp-mode) (\(?:\.\(?:scm\|sls\|sld\|stk\|ss\|sch\)\|/\.guile\)\' . scheme-mode) (\.l\' . lisp-mode) (\.li?sp\' . lisp-mode) (\.[fF]\' . fortran-mode) (\.for\' . fortran-mode) (\.p\' . pascal-mode) (\.pas\' . pascal-mode) (\.\(dpr\|DPR\)\' . delphi-mode) (\.\([pP]\([Llm]\|erl\|od\)\|al\)\' . perl-mode) (Imakefile\' . makefile-imake-mode) (Makeppfile\(?:\.mk\)?\' . makefile-makepp-mode) (\.makepp\' . makefile-makepp-mode) (\.mk\' . makefile-bsdmake-mode) (\.make\' . makefile-bsdmake-mode) (GNUmakefile\' . makefile-gmake-mode) ([Mm]akefile\' . makefile-bsdmake-mode) (\.am\' . makefile-automake-mode) (\.texinfo\' . texinfo-mode) (\.te?xi\' . texinfo-mode) (\.[sS]\' . asm-mode) (\.asm\' . asm-mode) (\.css\' . css-mode) (\.mixal\' . mixal-mode) (\.gcov\' . compilation-mode) (/\.[a-z0-9-]*gdbinit . gdb-script-mode) (-gdb\.gdb . gdb-script-mode) ([cC]hange\.?[lL]og?\' . change-log-mode) ([cC]hange[lL]og[-.][0-9]+\' . change-log-mode) (\$CHANGE_LOG\$\.TXT . change-log-mode) (\.scm\.[0-9]*\' . scheme-mode) (\.[ckz]?sh\'\|\.shar\'\|/\.z?profile\' . sh-mode) (\.bash\' . sh-mode) (/PKGBUILD\' . sh-mode) (\(/\|\`\)\.\(bash_\(profile\|history\|log\(in\|out\)\)\|z?log\(in\|out\)\)\' . sh-mode) (\(/\|\`\)\.\(shrc\|zshrc\|m?kshrc\|bashrc\|t?cshrc\|esrc\)\' . sh-mode) (\(/\|\`\)\.\([kz]shenv\|xinitrc\|startxrc\|xsession\)\' . sh-mode) (\.m?spec\' . sh-mode) (\.m[mes]\' . nroff-mode) (\.man\' . nroff-mode) (\.sty\' . latex-mode) (\.cl[so]\' . latex-mode) (\.bbl\' . latex-mode) (\.bib\' . bibtex-mode) (\.bst\' . bibtex-style-mode) (\.sql\' . sql-mode) (\(acinclude\|aclocal\|acsite\)\.m4\' . autoconf-mode) (\.m[4c]\' . m4-mode) (\.mf\' . metafont-mode) (\.mp\' . metapost-mode) (\.vhdl?\' . vhdl-mode) (\.article\' . text-mode) (\.letter\' . text-mode) (\.i?tcl\' . tcl-mode) (\.exp\' . tcl-mode) (\.itk\' . tcl-mode) (\.icn\' . icon-mode) (\.sim\' . simula-mode) (\.mss\' . scribe-mode) (\.f9[05]\' . f90-mode) (\.f0[38]\' . f90-mode) (\.indent\.pro\' . fundamental-mode) (\.\(pro\|PRO\)\' . idlwave-mode) (\.srt\' . srecode-template-mode) (\.prolog\' . prolog-mode) (\.tar\' . tar-mode) (\.\(arc\|zip\|lzh\|lha\|zoo\|[jew]ar\|xpi\|rar\|cbr\|7z\|squashfs\|ARC\|ZIP\|LZH\|LHA\|ZOO\|[JEW]AR\|XPI\|RAR\|CBR\|7Z\|SQUASHFS\)\' . archive-mode) (\.oxt\' . archive-mode) (\.\(deb\|[oi]pk\)\' . archive-mode) (\`/tmp/Re . text-mode) (/Message[0-9]*\' . text-mode) (\`/tmp/fol/ . text-mode) (\.oak\' . scheme-mode) (\.sgml?\' . sgml-mode) (\.x[ms]l\' . xml-mode) (\.dbk\' . xml-mode) (\.dtd\' . sgml-mode) (\.ds\(ss\)?l\' . dsssl-mode) (\.js[mx]?\' . javascript-mode) (\.har\' . javascript-mode) (\.json\' . js-json-mode) (\.[ds]?va?h?\' . verilog-mode) (\.by\' . bovine-grammar-mode) (\.wy\' . wisent-grammar-mode) (\.erts\' . erts-mode) ([:/\]\..*\(emacs\|gnus\|viper\)\' . emacs-lisp-mode) (\`\..*emacs\' . emacs-lisp-mode) ([:/]_emacs\' . emacs-lisp-mode) (/crontab\.X*[0-9]+\' . shell-script-mode) (\.ml\' . lisp-mode) (\.ld[si]?\' . ld-script-mode) (ld\.?script\' . ld-script-mode) (\.xs\' . c-mode) (\.x[abdsru]?[cnw]?\' . ld-script-mode) (\.zone\' . dns-mode) (\.soa\' . dns-mode) (\.asd\' . lisp-mode) (\.\(asn\|mib\|smi\)\' . snmp-mode) (\.\(as\|mi\|sm\)2\' . snmpv2-mode) (\.\(diffs?\|patch\|rej\)\' . diff-mode) (\.\(dif\|pat\)\' . diff-mode) (\.[eE]?[pP][sS]\' . ps-mode) (\.\(?:PDF\|EPUB\|CBZ\|FB2\|O?XPS\|DVI\|OD[FGPST]\|DOCX\|XLSX?\|PPTX?\|pdf\|epub\|cbz\|fb2\|o?xps\|djvu\|dvi\|od[fgpst]\|docx\|xlsx?\|pptx?\)\' . doc-view-mode-maybe) (configure\.\(ac\|in\)\' . autoconf-mode) (\.s\(v\|iv\|ieve\)\' . sieve-mode) (BROWSE\' . ebrowse-tree-mode) (\.ebrowse\' . ebrowse-tree-mode) (#\*mail\* . mail-mode) (\.g\' . antlr-mode) (\.mod\' . m2-mode) (\.ses\' . ses-mode) (\.docbook\' . sgml-mode) (\.com\' . dcl-mode) (/config\.\(?:bat\|log\)\' . fundamental-mode) (/\.?\(authinfo\|netrc\)\' . authinfo-mode) (\.\(?:[iI][nN][iI]\|[lL][sS][tT]\|[rR][eE][gG]\|[sS][yY][sS]\)\' . conf-mode) (\.la\' . conf-unix-mode) (\.ppd\' . conf-ppd-mode) (java.+\.conf\' . conf-javaprop-mode) (\.properties\(?:\.[a-zA-Z0-9._-]+\)?\' . conf-javaprop-mode) (\.toml\' . conf-toml-mode) (\.desktop\' . conf-desktop-mode) (/\.redshift\.conf\' . conf-windows-mode) (\`/etc/\(?:DIR_COLORS\|ethers\|.?fstab\|.*hosts\|lesskey\|login\.?de\(?:fs\|vperm\)\|magic\|mtab\|pam\.d/.*\|permissions\(?:\.d/.+\)?\|protocols\|rpc\|services\)\' . conf-space-mode) (\`/etc/\(?:acpid?/.+\|aliases\(?:\.d/.+\)?\|default/.+\|group-?\|hosts\..+\|inittab\|ksysguarddrc\|opera6rc\|passwd-?\|shadow-?\|sysconfig/.+\)\' . conf-mode) ([cC]hange[lL]og[-.][-0-9a-z]+\' . change-log-mode) (/\.?\(?:gitconfig\|gnokiirc\|hgrc\|kde.*rc\|mime\.types\|wgetrc\)\' . conf-mode) (/\.mailmap\' . conf-unix-mode) (/\.\(?:asound\|enigma\|fetchmail\|gltron\|gtk\|hxplayer\|mairix\|mbsync\|msmtp\|net\|neverball\|nvidia-settings-\|offlineimap\|qt/.+\|realplayer\|reportbug\|rtorrent\.\|screen\|scummvm\|sversion\|sylpheed/.+\|xmp\)rc\' . conf-mode) (/\.\(?:gdbtkinit\|grip\|mpdconf\|notmuch-config\|orbital/.+txt\|rhosts\|tuxracer/options\)\' . conf-mode) (/\.?X\(?:default\|resource\|re\)s\> . conf-xdefaults-mode) (/X11.+app-defaults/\|\.ad\' . conf-xdefaults-mode) (/X11.+locale/.+/Compose\' . conf-colon-mode) (/X11.+locale/compose\.dir\' . conf-javaprop-mode) (\.~?[0-9]+\.[0-9][-.0-9]*~?\' nil t) (\.\(?:orig\|in\|[bB][aA][kK]\)\' nil t) ([/.]c\(?:on\)?f\(?:i?g\)?\(?:\.[a-zA-Z0-9._-]+\)?\' . conf-mode-maybe) (\.[1-9]\' . nroff-mode) (\.art\' . image-mode) (\.avs\' . image-mode) (\.bmp\' . image-mode) (\.cmyk\' . image-mode) (\.cmyka\' . image-mode) (\.crw\' . image-mode) (\.dcr\' . image-mode) (\.dcx\' . image-mode) (\.dng\' . image-mode) (\.dpx\' . image-mode) (\.fax\' . image-mode) (\.heic\' . image-mode) (\.hrz\' . image-mode) (\.icb\' . image-mode) (\.icc\' . image-mode) (\.icm\' . image-mode) (\.ico\' . image-mode) (\.icon\' . image-mode) (\.jbg\' . image-mode) (\.jbig\' . image-mode) (\.jng\' . image-mode) (\.jnx\' . image-mode) (\.miff\' . image-mode) (\.mng\' . image-mode) (\.mvg\' . image-mode) (\.otb\' . image-mode) (\.p7\' . image-mode) (\.pcx\' . image-mode) (\.pdb\' . image-mode) (\.pfa\' . image-mode) (\.pfb\' . image-mode) (\.picon\' . image-mode) (\.pict\' . image-mode) (\.rgb\' . image-mode) (\.rgba\' . image-mode) (\.tga\' . image-mode) (\.wbmp\' . image-mode) (\.webp\' . image-mode) (\.wmf\' . image-mode) (\.wpg\' . image-mode) (\.xcf\' . image-mode) (\.xmp\' . image-mode) (\.xwd\' . image-mode) (\.yuv\' . image-mode) (\.tgz\' . tar-mode) (\.tbz2?\' . tar-mode) (\.txz\' . tar-mode) (\.tzst\' . tar-mode))
+
+* Display line numbers
+
+#+BEGIN_SRC emacs-lisp
+;; Enable line numbers for all Python files
+(add-hook 'python-mode-hook #'display-line-numbers-mode)
+
+;; Enable line numbers in the compilation buffer
+(add-hook 'compilation-mode-hook #'display-line-numbers-mode)
+
+#+END_SRC
+
+#+RESULTS:
+| display-line-numbers-mode | tramp-compile-disable-ssh-controlmaster-options |
+
+* Get all files to review
+
+#+BEGIN_SRC emacs-lisp
+
+
+  (defun insert-files-to-review ()
+  (interactive)
+  (let* 
+    ((my-files (shell-command-to-string "find /tmp/someproj/ -type d \\( -name '.*' -not -name '.' -o -name 'node_modules' \\) -prune -o -type f -print"))
+     (modified-files (replace-regexp-in-string "\\(.+\\)" "* TODO \\1" my-files)))
+    (insert  modified-files)))
+     
+#+END_SRC
+
+#+RESULTS:
+: insert-files-to-review

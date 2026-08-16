@@ -181,7 +181,7 @@ Don't have to tap 3 times
     (while (< (point) end)
       (dotimes (i (- (current-indentation) (current-column)))
         (visual-indentation-propertize (+ i (point))))
-      (forward-line)))))
+      (forward-line))))
 
 (defun visual-indentation-unpropertize-region (start end)
   "Remove all indentation coloring from the region."
@@ -265,238 +265,239 @@ Don't have to tap 3 times
 
 * Review Tracker Code
 #+BEGIN_SRC emacs-lisp
-  ;;; review-tracker.el --- Record manually reviewed lines using SQLite -*- lexical-binding: t; -*-
+   ;;; review-tracker.el --- Record manually reviewed lines using SQLite -*- lexical-binding: t; -*-
 
-  (require 'sqlite)
-  (require 'seq)
-  (require 'vc)
+   (require 'sqlite)
+   (require 'seq)
+   (require 'vc)
 
 
-  (defgroup review-tracker nil
-    "Track manually reviewed lines in files."
-    :group 'tools)
+   (defgroup review-tracker nil
+     "Track manually reviewed lines in files."
+     :group 'tools)
 
-  (defcustom review-tracker-db-path (expand-file-name "review-tracker.sqlite" user-emacs-directory)
-    "Path to the SQLite database used for storing review tracking data."
-    :type 'file
-    :group 'review-tracker)
+   (defcustom review-tracker-db-path (expand-file-name "review-tracker.sqlite" user-emacs-directory)
+     "Path to the SQLite database used for storing review tracking data."
+     :type 'file
+     :group 'review-tracker)
 
-  (defface review-tracker-fringe-face
-    '((t (:foreground "green3")))
-    "Face for the review tracker indicator in the fringe."
-    :group 'review-tracker)
+   (defface review-tracker-fringe-face
+     '((t (:foreground "green3")))
+     "Face for the review tracker indicator in the fringe."
+     :group 'review-tracker)
 
-  (defvar review-tracker--db nil
-    "Internal reference to the active SQLite database connection.")
+   (defvar review-tracker--db nil
+     "Internal reference to the active SQLite database connection.")
 
-  ;;; Buffer-Local State
-  (defvar-local review-tracker--reviewed-lines nil
-    "Buffer-local list of reviewed line numbers currently in memory.")
+   ;;; Buffer-Local State
+   (defvar-local review-tracker--reviewed-lines nil
+     "Buffer-local list of reviewed line numbers currently in memory.")
 
-  (defvar-local review-tracker--loaded-p nil
-    "Non-nil if the review data has been loaded from the database for this buffer.")
+   (defvar-local review-tracker--loaded-p nil
+     "Non-nil if the review data has been loaded from the database for this buffer.")
 
-  (defvar-local review-tracker--overlays nil
-    "Buffer-local list of active overlays used for fringe indicators.")
+   (defvar-local review-tracker--overlays nil
+     "Buffer-local list of active overlays used for fringe indicators.")
 
-  ;;; Database Setup
-  (defun review-tracker--init-db ()
-    "Initialize the SQLite database and create the tracking table if missing."
-    (unless (and review-tracker--db (sqlite-available-p))
-      (setq review-tracker--db (sqlite-open review-tracker-db-path))
-      (sqlite-execute
-       review-tracker--db
-       "CREATE TABLE IF NOT EXISTS reviews (
-          file_path TEXT PRIMARY KEY,
-          reviewed_count INTEGER,
-          total_count INTEGER,
-          reviewed_ranges TEXT
-        )")))
+   ;;; Database Setup
+   (defun review-tracker--init-db ()
+     "Initialize the SQLite database and create the tracking table if missing."
+     (unless (and review-tracker--db (sqlite-available-p))
+       (setq review-tracker--db (sqlite-open review-tracker-db-path))
+       (sqlite-execute
+        review-tracker--db
+        "CREATE TABLE IF NOT EXISTS reviews (
+           file_path TEXT PRIMARY KEY,
+           reviewed_count INTEGER,
+           total_count INTEGER,
+           reviewed_ranges TEXT
+         )")))
 
-  (defun review-tracker--get-relative-path ()
-    "Get the file path relative to the version control root, or absolute if none."
-    (let ((file (buffer-file-name)))
-      (unless file
-        (error "Buffer is not visiting a file"))
-      (let ((root (vc-root-dir)))
-        (if root
-            (file-relative-name file root)
-          file))))
+   (defun review-tracker--get-relative-path ()
+     "Get the file path relative to the version control root, or absolute if none."
+     (let ((file (buffer-file-name)))
+       (unless file
+         (error "Buffer is not visiting a file"))
+       (let ((root (vc-root-dir)))
+         (if root
+             (file-relative-name file root)
+           file))))
 
-  ;;; Range String Converters
-  (defun review-tracker--list-to-ranges (lst)
-    "Convert a sorted list of line numbers LST to a comma-separated range string."
-    (if (null lst)
-        ""
-      (let* ((sorted (seq-uniq (sort lst #'<)))
-             (ranges nil)
-             (start (car sorted))
-             (prev (car sorted)))
-        (dolist (n (cdr sorted))
-          (if (= n (1+ prev))
-              (setq prev n)
-            (push (if (= start prev)
-                      (number-to-string start)
-                    (format "%d-%d" start prev))
-                  ranges)
-            (setq start n
-                  prev n)))
-        (push (if (= start prev)
-                  (number-to-string start)
-                (format "%d-%d" start prev))
-              ranges)
-        (string-join (nreverse ranges) ","))))
+   ;;; Range String Converters
+   (defun review-tracker--list-to-ranges (lst)
+     "Convert a sorted list of line numbers LST to a comma-separated range string."
+     (if (null lst)
+         ""
+       (let* ((sorted (seq-uniq (sort lst #'<)))
+              (ranges nil)
+              (start (car sorted))
+              (prev (car sorted)))
+         (dolist (n (cdr sorted))
+           (if (= n (1+ prev))
+               (setq prev n)
+             (push (if (= start prev)
+                       (number-to-string start)
+                     (format "%d-%d" start prev))
+                   ranges)
+             (setq start n
+                   prev n)))
+         (push (if (= start prev)
+                   (number-to-string start)
+                 (format "%d-%d" start prev))
+               ranges)
+         (string-join (nreverse ranges) ","))))
 
-  (defun review-tracker--ranges-to-list (str)
-    "Convert a comma-separated range string STR to a list of line numbers."
-    (if (or (null str) (string-empty-p str))
-        nil
-      (let ((parts (split-string str ","))
-            (lst nil))
-        (dolist (part parts)
-          (if (string-match "\\([0-9]+\\)-\\([0-9]+\\)" part)
-              (let ((start (string-to-number (match-string 1 part)))
-                    (end (string-to-number (match-string 2 part))))
-                (setq lst (append lst (number-sequence start end))))
-            (push (string-to-number part) lst)))
-        (seq-uniq (sort lst #'<))))))
+   (defun review-tracker--ranges-to-list (str)
+     "Convert a comma-separated range string STR to a list of line numbers."
+     (if (or (null str) (string-empty-p str))
+         nil
+       (let ((parts (split-string str ","))
+             (lst nil))
+         (dolist (part parts)
+           (if (string-match "\\([0-9]+\\)-\\([0-9]+\\)" part)
+               (let ((start (string-to-number (match-string 1 part)))
+                     (end (string-to-number (match-string 2 part))))
+                 (setq lst (append lst (number-sequence start end))))
+             (push (string-to-number part) lst)))
+         (seq-uniq (sort lst #'<)))))
 
-  ;;; Database Operations
-  (defun review-tracker--get-data (file-path)
-    "Retrieve review data for FILE-PATH."
-    (review-tracker--init-db)
-    (car (sqlite-select review-tracker--db
-                        "SELECT reviewed_count, total_count, reviewed_ranges FROM reviews WHERE file_path = ?"
-                        (list file-path))))
+   ;;; Database Operations
+   (defun review-tracker--get-data (file-path)
+     "Retrieve review data for FILE-PATH."
+     (review-tracker--init-db)
+     (car (sqlite-select review-tracker--db
+                         "SELECT reviewed_count, total_count, reviewed_ranges FROM reviews WHERE file_path = ?"
+                         (list file-path))))
 
-  (defun review-tracker--save-data (file-path line-list total-lines)
-    "Save reviewed LINE-LIST and TOTAL-LINES for FILE-PATH to the database."
-    (review-tracker--init-db)
-    (let* ((ranges-str (review-tracker--list-to-ranges line-list))
-           (reviewed-count (length line-list)))
-      (sqlite-execute
-       review-tracker--db
-       "INSERT INTO reviews (file_path, reviewed_count, total_count, reviewed_ranges)
-        VALUES (?, ?, ?, ?)
-        ON CONFLICT(file_path) DO UPDATE SET
-          reviewed_count=excluded.reviewed_count,
-          total_count=excluded.total_count,
-          reviewed_ranges=excluded.reviewed_ranges"
-       (list file-path reviewed-count total-lines ranges-str))
-      (message "Review saved to DB: %d/%d lines reviewed in %s" 
-               reviewed-count total-lines file-path)))
+   (defun review-tracker--save-data (file-path line-list total-lines)
+     "Save reviewed LINE-LIST and TOTAL-LINES for FILE-PATH to the database."
+     (review-tracker--init-db)
+     (let* ((ranges-str (review-tracker--list-to-ranges line-list))
+            (reviewed-count (length line-list)))
+       (sqlite-execute
+        review-tracker--db
+        "INSERT INTO reviews (file_path, reviewed_count, total_count, reviewed_ranges)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(file_path) DO UPDATE SET
+           reviewed_count=excluded.reviewed_count,
+           total_count=excluded.total_count,
+           reviewed_ranges=excluded.reviewed_ranges"
+        (list file-path reviewed-count total-lines ranges-str))
+       (message "Review saved to DB: %d/%d lines reviewed in %s" 
+                reviewed-count total-lines file-path)))
 
-  (defun review-tracker--ensure-loaded ()
-    "Load existing review data from the database into the buffer-local state if needed."
-    (unless review-tracker--loaded-p
-      (let* ((file-path (review-tracker--get-relative-path))
-             (data (review-tracker--get-data file-path)))
-        (setq review-tracker--reviewed-lines
-              (if data (review-tracker--ranges-to-list (nth 2 data)) nil))
-        (setq review-tracker--loaded-p t))))
+   (defun review-tracker--ensure-loaded ()
+     "Load existing review data from the database into the buffer-local state if needed."
+     (unless review-tracker--loaded-p
+       (let* ((file-path (review-tracker--get-relative-path))
+              (data (review-tracker--get-data file-path)))
+         (setq review-tracker--reviewed-lines
+               (if data (review-tracker--ranges-to-list (nth 2 data)) nil))
+         (setq review-tracker--loaded-p t))))
 
-  ;;; Gutter UI / Overlays
+   ;;; Gutter UI / Overlays
 
-  (defun review-tracker--clear-overlays ()
-    "Remove all review-tracker UI overlays from the current buffer."
-    (mapc #'delete-overlay review-tracker--overlays)
-    (setq review-tracker--overlays nil))
+   (defun review-tracker--clear-overlays ()
+     "Remove all review-tracker UI overlays from the current buffer."
+     (mapc #'delete-overlay review-tracker--overlays)
+     (setq review-tracker--overlays nil))
 
-  (defun review-tracker-update-gutter ()
-    "Redraw the fringe indicators for reviewed lines."
-    (review-tracker--clear-overlays)
-    (when (and review-tracker-mode review-tracker--reviewed-lines)
-      (save-excursion
-        (save-restriction
-          (widen)
-          (goto-char (point-min))
-          (let ((current-line 1)
-                (fringe-bitmap 'vertical-bar))
-            ;; Process lines efficiently by jumping relative to the current point
-            (dolist (line (sort (copy-sequence review-tracker--reviewed-lines) #'<))
-              (forward-line (- line current-line))
-              (setq current-line line)
-              
-              (let* ((str (propertize " " 'display
-                                      `(left-fringe ,fringe-bitmap review-tracker-fringe-face)))
-                     (ov (make-overlay (line-beginning-position) (line-beginning-position))))
-                (overlay-put ov 'before-string str)
-                (overlay-put ov 'review-tracker t)
-                (push ov review-tracker--overlays))))))))
+   (defun review-tracker-update-gutter ()
+     "Redraw the fringe indicators for reviewed lines."
+     (review-tracker--clear-overlays)
+     (when (and review-tracker-mode review-tracker--reviewed-lines)
+       (save-excursion
+         (save-restriction
+           (widen)
+           (goto-char (point-min))
+           (let ((current-line 1)
+                 (fringe-bitmap 'vertical-bar))
+             ;; Process lines efficiently by jumping relative to the current point
+             (dolist (line (sort (copy-sequence review-tracker--reviewed-lines) #'<))
+               (forward-line (- line current-line))
+               (setq current-line line)
+               
+               (let* ((str (propertize " " 'display
+                                       `(left-fringe ,fringe-bitmap review-tracker-fringe-face)))
+                      (ov (make-overlay (line-beginning-position) (line-beginning-position))))
+                 (overlay-put ov 'before-string str)
+                 (overlay-put ov 'review-tracker t)
+                 (push ov review-tracker--overlays))))))))
 
-  ;;; Minor Mode
+   ;;; Minor Mode
 
-  ;;;###autoload
-  (define-minor-mode review-tracker-mode
-    "Minor mode to track and visually display manually reviewed lines."
-    :init-value nil
-    :lighter " RevTrack"
-    :group 'review-tracker
-    (if review-tracker-mode
-        (progn
-          (review-tracker--ensure-loaded)
-          (review-tracker-update-gutter))
-      (review-tracker--clear-overlays)))
+   ;;;###autoload
+   (define-minor-mode review-tracker-mode
+     "Minor mode to track and visually display manually reviewed lines."
+     :init-value nil
+     :lighter " RevTrack"
+     :group 'review-tracker
+     (if review-tracker-mode
+         (progn
+           (review-tracker--ensure-loaded)
+           (review-tracker-update-gutter))
+       (review-tracker--clear-overlays)))
 
-  ;;; Interactive Commands
+   ;;; Interactive Commands
 
-  ;;;###autoload
-  (defun review-tracker-mark-reviewed (beg end)
-    "Mark the lines in the active region (or current line) as reviewed in memory.
-  Does NOT save to the database. Run `review-tracker-save' to commit."
-    (interactive "r")
-    (review-tracker--ensure-loaded)
-    (let* ((start-line (line-number-at-pos beg))
-           (end-line (line-number-at-pos end))
-           (new-lines (number-sequence start-line end-line)))
-      
-      (setq review-tracker--reviewed-lines
-            (seq-uniq (sort (append review-tracker--reviewed-lines new-lines) #'<)))
-      
-      (when review-tracker-mode
-        (review-tracker-update-gutter))
-      
-      (message "Marked lines %d-%d as reviewed. (Unsaved - run M-x review-tracker-save to commit)" 
-               start-line end-line))))
+   ;;;###autoload
+   (defun review-tracker-mark-reviewed (beg end)
+     "Mark the lines in the active region (or current line) as reviewed in memory.
+   Does NOT save to the database. Run `review-tracker-save' to commit."
+     (interactive "r")
+     (review-tracker--ensure-loaded)
+     (let* ((start-line (line-number-at-pos beg))
+            (end-line (line-number-at-pos end))
+            (new-lines (number-sequence start-line end-line)))
+       
+       (setq review-tracker--reviewed-lines
+             (seq-uniq (sort (append review-tracker--reviewed-lines new-lines) #'<)))
+       
+       (when review-tracker-mode
+         (review-tracker-update-gutter))
+       
+       (message "Marked lines %d-%d as reviewed. (Unsaved - run M-x review-tracker-save to commit)" 
+                start-line end-line)))
+  
 
-  ;;;###autoload
-  (defun review-tracker-save ()
-    "Commit the currently marked reviewed lines in this buffer to the SQLite database."
-    (interactive)
-    (review-tracker--ensure-loaded)
-    (let ((file-path (review-tracker--get-relative-path))
-          (total-lines (line-number-at-pos (point-max))))
-      (review-tracker--save-data file-path review-tracker--reviewed-lines total-lines)))
+   ;;;###autoload
+   (defun review-tracker-save ()
+     "Commit the currently marked reviewed lines in this buffer to the SQLite database."
+     (interactive)
+     (review-tracker--ensure-loaded)
+     (let ((file-path (review-tracker--get-relative-path))
+           (total-lines (line-number-at-pos (point-max))))
+       (review-tracker--save-data file-path review-tracker--reviewed-lines total-lines)))
 
-  ;;;###autoload
-  (defun review-tracker-clear-file ()
-    "Clear all review tracking data for the current file from memory AND the database."
-    (interactive)
-    (let ((file-path (review-tracker--get-relative-path)))
-      (review-tracker--init-db)
-      (sqlite-execute review-tracker--db "DELETE FROM reviews WHERE file_path = ?" (list file-path))
-      (setq review-tracker--reviewed-lines nil)
-      (setq review-tracker--loaded-p t)
-      
-      (when review-tracker-mode
-        (review-tracker-update-gutter))
-        
-      (message "Cleared review data for %s" file-path)))
+   ;;;###autoload
+   (defun review-tracker-clear-file ()
+     "Clear all review tracking data for the current file from memory AND the database."
+     (interactive)
+     (let ((file-path (review-tracker--get-relative-path)))
+       (review-tracker--init-db)
+       (sqlite-execute review-tracker--db "DELETE FROM reviews WHERE file_path = ?" (list file-path))
+       (setq review-tracker--reviewed-lines nil)
+       (setq review-tracker--loaded-p t)
+       
+       (when review-tracker-mode
+         (review-tracker-update-gutter))
+         
+       (message "Cleared review data for %s" file-path)))
 
-  ;;;###autoload
-  (defun review-tracker-status ()
-    "Show the current in-memory review status of the file."
-    (interactive)
-    (review-tracker--ensure-loaded)
-    (let* ((file-path (review-tracker--get-relative-path))
-           (total-lines (line-number-at-pos (point-max)))
-           (reviewed-count (length review-tracker--reviewed-lines))
-           (ranges (review-tracker--list-to-ranges review-tracker--reviewed-lines)))
-      (message "File: %s | Reviewed: %d/%d lines | Ranges: %s"
-               file-path reviewed-count total-lines (if (string-empty-p ranges) "None" ranges))))
+   ;;;###autoload
+   (defun review-tracker-status ()
+     "Show the current in-memory review status of the file."
+     (interactive)
+     (review-tracker--ensure-loaded)
+     (let* ((file-path (review-tracker--get-relative-path))
+            (total-lines (line-number-at-pos (point-max)))
+            (reviewed-count (length review-tracker--reviewed-lines))
+            (ranges (review-tracker--list-to-ranges review-tracker--reviewed-lines)))
+       (message "File: %s | Reviewed: %d/%d lines | Ranges: %s"
+                file-path reviewed-count total-lines (if (string-empty-p ranges) "None" ranges))))
 
-  (provide 'review-tracker)
-  ;;; review-tracker.el ends here
+   (provide 'review-tracker)
+   ;;; review-tracker.el ends here
 #+END_SRC
 
 
@@ -609,7 +610,7 @@ Don't have to tap 3 times
 
 #+RESULTS:
 
-* COMMENT LSP Mode
+* LSP Mode
 #+BEGIN_SRC emacs-lisp
     (setq eglot-withold-process-id "1")
     (use-package eglot

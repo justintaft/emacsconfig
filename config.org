@@ -609,7 +609,7 @@ Don't have to tap 3 times
 
 #+RESULTS:
 
-* TODO COMMENT LSP Mode
+* COMMENT LSP Mode
 #+BEGIN_SRC emacs-lisp
     (setq eglot-withold-process-id "1")
     (use-package eglot

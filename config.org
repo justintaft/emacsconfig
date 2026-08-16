@@ -582,6 +582,39 @@ Don't have to tap 3 times
     (interactive)
     (my-evil-new-frame-for-command 'xref-find-references))
 
+
+
+(defun my-xref-ret-original-frame ()
+  "Visit the xref at point in `my-evil-xref-original-frame` and delete the xref frame."
+  (interactive)
+  (let ((item (xref--item-at-point))
+        (xref-buf (current-buffer))
+        (xref-win (selected-window))
+        (xref-frame (selected-frame)))
+    (unless item
+      (user-error "No reference at point"))
+    (let ((marker (xref-location-marker (xref-item-location item))))
+      ;; 1. Focus the original frame
+      (when (and my-evil-xref-original-frame (frame-live-p my-evil-xref-original-frame))
+        (select-frame-set-input-focus my-evil-xref-original-frame))
+
+      ;; 2. Replace the active window in the original frame
+      (switch-to-buffer (marker-buffer marker))
+      (goto-char (marker-position marker))
+      (run-hooks 'xref-after-jump-hook)
+
+      ;; 3. Delete the xref frame if it is a separate frame, otherwise close the window
+      (if (and (frame-live-p xref-frame)
+               (not (eq xref-frame my-evil-xref-original-frame)))
+          (delete-frame xref-frame)
+        (when (window-live-p xref-win)
+          (quit-window t xref-win)))
+
+      ;; 4. Kill the xref buffer
+      (when (buffer-live-p xref-buf)
+        (kill-buffer xref-buf)))))
+
+  
   ;; 3. Bind them to whatever Evil keys you prefer
   (with-eval-after-load 'evil
     ;; Replace our old definition binding

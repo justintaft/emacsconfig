@@ -359,7 +359,7 @@ Don't have to tap 3 times
                     (end (string-to-number (match-string 2 part))))
                 (setq lst (append lst (number-sequence start end))))
             (push (string-to-number part) lst)))
-        (seq-uniq (sort lst #'<))))))
+        (seq-uniq (sort lst #'<)))))
 
   ;;; Database Operations
   (defun review-tracker--get-data (file-path)
@@ -590,7 +590,7 @@ Don't have to tap 3 times
 #+BEGIN_SRC emacs-lisp
   (evil-define-key 'motion compilation-mode-map
     "j" (lambda () (interactive) (save-selected-window (next-error)))
-    "k" (lambda () (interactive) (save-selected-window (previous-error)))))
+    "k" (lambda () (interactive) (save-selected-window (previous-error))))
 #+END_SRC
 
 #+RESULTS:

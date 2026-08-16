@@ -83,7 +83,7 @@ Don't have to tap 3 times
       (interactive)
       (counsel-file-jump nil command-line-default-directory))
 
-    (evil-define-key 'normal 'global (kbd "s-o") 'ks/counsel-file-jump-cwd)
+    (evil-define-key 'normal 'global (kbd "s-p") 'ks/counsel-file-jump-cwd)
 
 
 

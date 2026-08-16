@@ -181,7 +181,7 @@ Don't have to tap 3 times
     (while (< (point) end)
       (dotimes (i (- (current-indentation) (current-column)))
         (visual-indentation-propertize (+ i (point))))
-      (forward-line)))))
+      (forward-line))))
 
 (defun visual-indentation-unpropertize-region (start end)
   "Remove all indentation coloring from the region."
@@ -359,7 +359,7 @@ Don't have to tap 3 times
                     (end (string-to-number (match-string 2 part))))
                 (setq lst (append lst (number-sequence start end))))
             (push (string-to-number part) lst)))
-        (seq-uniq (sort lst #'<))))))
+        (seq-uniq (sort lst #'<)))))
 
   ;;; Database Operations
   (defun review-tracker--get-data (file-path)
@@ -457,7 +457,7 @@ Don't have to tap 3 times
         (review-tracker-update-gutter))
       
       (message "Marked lines %d-%d as reviewed. (Unsaved - run M-x review-tracker-save to commit)" 
-               start-line end-line))))
+               start-line end-line)))
 
   ;;;###autoload
   (defun review-tracker-save ()

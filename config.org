@@ -12,7 +12,7 @@
 #+RESULTS:
 
 * Fuzzy file find 
-+BEGIN_SRC emacs-lisp
+#+BEGIN_SRC emacs-lisp
   (use-package counsel :ensure t)
   
 #+END_SRC

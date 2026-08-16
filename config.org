@@ -547,6 +547,20 @@ Don't have to tap 3 times
   (defvar my-evil-xref-original-frame nil
     "Tracks the frame from which the xref search was initiated.")
 
+
+  ;; 2. Setup Auto-Hopping and Enter Behavior
+  (defun my-xref-next-and-preview ()
+    "Move to the next xref item and display it in the adjacent split."
+    (interactive)
+    (xref-next-line)
+    (xref-show-location-at-point))
+    
+  (defun my-xref-prev-and-preview ()
+    "Move to the previous xref item and display it in the adjacent split."
+    (interactive)
+    (xref-prev-line)
+    (xref-show-location-at-point))
+
   ;; 1. Create a generic function that handles the frame/split logic
   (defun my-evil-new-frame-for-command (cmd)
     "Open a new frame, split it, and execute CMD."
